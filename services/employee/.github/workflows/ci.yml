@@ -1,0 +1,58 @@
+name: Employee CI
+
+on:
+  push:
+    branches:
+      - employee-service
+  pull_request:
+    branches:
+      - employee-service
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Build Spring Boot Backend
+    runs-on: ubuntu-24.04
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: employee_service
+          POSTGRES_USER: mohamed
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mohamed -d employee_service"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: services/employee
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Grant Maven wrapper permission
+        run: chmod +x mvnw
+
+      - name: Build and test backend
+        run: ./mvnw -B verify
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/employee_service
+          SPRING_DATASOURCE_USERNAME: mohamed
+          SPRING_DATASOURCE_PASSWORD: password

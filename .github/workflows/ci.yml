@@ -3,12 +3,10 @@ name: HRMS CI
 on:
   push:
     branches:
-      - identify-service
       - development
       - main
   pull_request:
     branches:
-      - identify-service
       - development
       - main
   workflow_dispatch:
