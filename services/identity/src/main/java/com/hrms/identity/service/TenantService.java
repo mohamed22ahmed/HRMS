@@ -26,7 +26,7 @@ public class TenantService {
     }
 
     public Tenant show(UUID id) {
-        return findCategory(id);
+        return findTenant(id);
     }
 
     public Tenant store(TenantRequestDto request) {
@@ -34,7 +34,7 @@ public class TenantService {
     }
 
     public Tenant update(UUID id, TenantRequestDto request) {
-        Tenant category = findCategory(id);
+        Tenant category = findTenant(id);
         request.setResourceId(id);
         request.validate(validator);
         BeanUtils.copyProperties(request, category, RequestDto.nullProperties(request));
@@ -42,10 +42,10 @@ public class TenantService {
     }
 
     public void delete(UUID id) {
-        tenantRepository.delete(findCategory(id));
+        tenantRepository.delete(findTenant(id));
     }
 
-    private Tenant findCategory(UUID id) {
+    private Tenant findTenant(UUID id) {
         return tenantRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Tenant not found"));
     }
 }

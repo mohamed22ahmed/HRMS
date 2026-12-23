@@ -34,7 +34,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: services/identify
+        working-directory: services/identity
 
     steps:
       - name: Checkout code
