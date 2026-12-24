@@ -1,18 +1,37 @@
 
 services:
-  postgres:
+  employee-postgres:
     image: postgres:17
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${EMPLOYEE_DB:?Set EMPLOYEE_DB in the environment file}
-      IDENTITY_DB: ${IDENTITY_DB:?Set IDENTITY_DB in the environment file}
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in the environment file}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the environment file}
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
+      - "127.0.0.1:${EMPLOYEE_POSTGRES_PORT:-5434}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+      - employee_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - hrms-network
+
+  identity-postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${IDENTITY_DB:?Set IDENTITY_DB in the environment file}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in the environment file}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the environment file}
+    ports:
+      - "127.0.0.1:${IDENTITY_POSTGRES_PORT:-5435}:5432"
+    volumes:
+      - identity_postgres_data:/var/lib/postgresql/data
     healthcheck:
       test:
         - CMD-SHELL
@@ -31,13 +50,13 @@ services:
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: docker
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${EMPLOYEE_DB:?Set EMPLOYEE_DB in the environment file}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://employee-postgres:5432/${EMPLOYEE_DB:?Set EMPLOYEE_DB in the environment file}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "127.0.0.1:${EMPLOYEE_SERVICE_PORT}:8080"
     depends_on:
-      postgres:
+      employee-postgres:
         condition: service_healthy
     networks:
       - hrms-network
@@ -50,13 +69,13 @@ services:
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: docker
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${IDENTITY_DB:?Set IDENTITY_DB in the environment file}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://identity-postgres:5432/${IDENTITY_DB:?Set IDENTITY_DB in the environment file}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "127.0.0.1:${IDENTITY_SERVICE_PORT:-${IDENTIFY_SERVICE_PORT:-8083}}:8080"
     depends_on:
-      postgres:
+      identity-postgres:
         condition: service_healthy
     networks:
       - hrms-network
@@ -76,7 +95,8 @@ services:
       - hrms-network
 
 volumes:
-  postgres_data:
+  employee_postgres_data:
+  identity_postgres_data:
 
 networks:
   hrms-network:
