@@ -11,9 +11,11 @@ if [[ "$IDENTITY_DB" == "$POSTGRES_DB" ]]; then
   exit 1
 fi
 
+
 psql \
   --set=ON_ERROR_STOP=1 \
   --username "$POSTGRES_USER" \
   --dbname "$POSTGRES_DB" \
-  --set=identity_db="$IDENTITY_DB" \
-  --command='CREATE DATABASE :"identity_db";'
+  --set=identity_db="$IDENTITY_DB" <<'SQL'
+CREATE DATABASE :"identity_db";
+SQL

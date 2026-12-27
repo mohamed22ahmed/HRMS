@@ -4,7 +4,7 @@ CREATE TABLE positions (
     name VARCHAR(30) NOT NULL,
     code VARCHAR(100) NOT NULL,
     department_id UUID,
-    is_active VARCHAR(5) NOT NULL DEFAULT true,
+    is_active BOOLEAN NOT NULL DEFAULT true,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
