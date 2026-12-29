@@ -40,6 +40,8 @@ public class AuthService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("access_token", token); result.put("token_type", "Bearer"); result.put("expires_in", 900);
         result.put("user_id", user.getId());
+        // put employee_id
+        // put permissions and roles
         result.put("tenant_id", user.getTenant() == null ? null : user.getTenant().getId());
         return result;
     }
