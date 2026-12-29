@@ -1,273 +1,420 @@
-# HRMS - SCHEDULING SERVICE SYSTEM DESIGN
 
-## 1. SERVICE OVERVIEW
+# Scheduling & Holiday Management Service – System Design
 
-Service Name: scheduling-service
-Database: schedule_service
-Framework: Spring Boot
-Database: PostgreSQL
-Architecture: Microservices
-Communication: REST + Message Broker
-Multi-Tenancy: Supported
+## 1. Service Overview
 
-## 2. RESPONSIBILITIES
+**Service Name:** `scheduling-service`  
+**Database:** `schedule_service`
+**Technology:** Spring Boot + PostgreSQL
 
-- Manage company working schedules.
-- Define working and non-working days.
-- Manage shifts and breaks.
-- Assign shifts and schedules to employees.
-- Manage rotating shifts.
-- Manage shift exchange requests.
-- Manage public and company holidays.
-- Manage holiday calendars.
+### Responsibilities
+- Manage company work schedules and working days.
+- Manage shifts, shift breaks, and shift assignments.
+- Manage shift rotations and rotation patterns.
+- Manage shift swap requests.
+- Manage holiday calendars and holidays.
+- Assign holiday calendars to branches, departments, and employees.
 - Manage special working days.
-- Provide expected schedule information to attendance-service.
+- Define employees scheduled to work during holidays.
 
-The service does not manage actual attendance or leave balances.
+---
 
-## 3. DATABASE TABLES
+## 2. Database Design
 
-### Work Schedules
-- work_schedules
-- work_schedule_days
-- work_schedule_assignments
+### 2.1 Work Schedule Tables
 
-### Shifts
-- shifts
-- shift_days
-- shift_breaks
-- shift_assignments
-- shift_rotations
-- shift_rotation_assignments
-- shift_swap_requests
+#### `work_schedules`
+Defines reusable work schedules.
 
-### Holiday Management
-- holiday_calendars
-- holidays
-- holiday_calendar_assignments
-- special_working_days
+| Column | Description |
+|---|---|
+| id | Primary key |
+| tenant_id | Tenant reference |
+| name | Schedule name |
+| description | Schedule description |
+| timezone | Schedule timezone |
+| status | ACTIVE / INACTIVE |
+| created_at | Creation date |
+| updated_at | Last update |
 
-### Optional
-- holiday_work_schedules
+#### `work_schedule_days`
+Defines working days and hours for each schedule.
 
-## 4. MAIN TABLE STRUCTURE
+| Column | Description |
+|---|---|
+| id | Primary key |
+| schedule_id | FK to work_schedules |
+| day_of_week | Day number (1–7) |
+| is_working_day | Working day or not |
+| start_time | Working start time |
+| end_time | Working end time |
+| created_at | Creation date |
+| updated_at | Last update |
 
-### work_schedules
-- id
-- tenant_id
-- name
-- description
-- timezone
-- status
-- created_at
-- updated_at
+#### `work_schedule_assignments`
+Assigns work schedules to employees.
 
-### work_schedule_days
-- id
-- schedule_id
-- day_of_week
-- is_working_day
-- start_time
-- end_time
+| Column | Description |
+|---|---|
+| id | Primary key |
+| schedule_id | FK to work_schedules |
+| employee_id | Employee reference |
+| effective_from | Assignment start date |
+| effective_to | Assignment end date, nullable |
+| created_at | Creation date |
 
-### work_schedule_assignments
-- id
-- schedule_id
-- employee_id
-- effective_from
-- effective_to
+---
 
-### shifts
-- id
-- tenant_id
-- name
-- start_time
-- end_time
-- timezone
-- crosses_midnight
-- status
+### 2.2 Shift Tables
 
-### shift_breaks
-- id
-- shift_id
-- name
-- start_time
-- end_time
-- is_paid
+#### `shifts`
+Defines reusable shifts.
 
-### shift_assignments
-- id
-- shift_id
-- employee_id
-- shift_date
-- effective_from
-- effective_to
+| Column | Description |
+|---|---|
+| id | Primary key |
+| tenant_id | Tenant reference |
+| name | Shift name |
+| start_time | Shift start time |
+| end_time | Shift end time |
+| timezone | Shift timezone |
+| crosses_midnight | Whether shift ends next day |
+| status | ACTIVE / INACTIVE |
+| created_at | Creation date |
+| updated_at | Last update |
 
-### shift_rotations
-- id
-- tenant_id
-- name
-- rotation_type
-- cycle_length
-- status
+#### `shift_days`
+Defines the days and working hours associated with a shift.
 
-### shift_rotation_assignments
-- id
-- rotation_id
-- employee_id
-- start_date
-- end_date
+| Column | Description |
+|---|---|
+| id | Primary key |
+| shift_id | FK to shifts |
+| day_of_week | Day number (1–7) |
+| is_working_day | Whether this day is working |
+| start_time | Shift start time |
+| end_time | Shift end time |
+| crosses_midnight | Whether shift ends next day |
+| created_at | Creation date |
+| updated_at | Last update |
 
-### shift_swap_requests
-- id
-- requester_employee_id
-- target_employee_id
-- requester_assignment_id
-- target_assignment_id
-- reason
-- status
-- approved_by
-- created_at
+**Example:** A shift can be configured to operate Sunday through Thursday, with Friday and Saturday as days off.
 
-### holiday_calendars
-- id
-- tenant_id
-- name
-- description
-- timezone
-- status
+#### `shift_breaks`
+Defines breaks within a shift.
 
-### holidays
-- id
-- calendar_id
-- name
-- type
-- start_date
-- end_date
-- description
+| Column | Description |
+|---|---|
+| id | Primary key |
+| shift_id | FK to shifts |
+| name | Break name |
+| start_time | Break start |
+| end_time | Break end |
+| is_paid | Paid or unpaid break |
 
-### holiday_calendar_assignments
-- id
-- calendar_id
-- assignment_type
-- assignment_reference_id
+#### `shift_assignments`
+Assigns shifts to employees on specific dates or periods.
 
-Assignment Types:
+| Column | Description |
+|---|---|
+| id | Primary key |
+| shift_id | FK to shifts |
+| employee_id | Employee reference |
+| shift_date | Specific shift date, nullable |
+| effective_from | Assignment start date |
+| effective_to | Assignment end date, nullable |
+| created_at | Creation date |
+| updated_at | Last update |
 
-- BRANCH
-- DEPARTMENT
-- EMPLOYEE
+---
 
-### special_working_days
-- id
-- tenant_id
-- date
-- name
-- start_time
-- end_time
-- description
+### 2.3 Shift Rotation Tables
 
-## 5. RELATIONSHIPS
+#### `shift_rotations`
+Defines a rotation configuration.
 
-work_schedules 1 ---- N work_schedule_days
+| Column | Description |
+|---|---|
+| id | Primary key |
+| tenant_id | Tenant reference |
+| name | Rotation name |
+| description | Rotation description |
+| rotation_type | DAILY / WEEKLY / CUSTOM |
+| cycle_length | Number of days in the cycle |
+| status | ACTIVE / INACTIVE |
+| created_at | Creation date |
+| updated_at | Last update |
 
-work_schedules 1 ---- N work_schedule_assignments
+#### `shift_rotation_patterns`
+Defines the sequence of shifts and days off within a rotation cycle.
 
-shifts 1 ---- N shift_breaks
+| Column | Description |
+|---|---|
+| id | Primary key |
+| rotation_id | FK to shift_rotations |
+| cycle_day | Day number within the rotation cycle |
+| shift_id | FK to shifts, nullable |
+| is_day_off | Whether this cycle day is a day off |
+| created_at | Creation date |
+| updated_at | Last update |
 
-shifts 1 ---- N shift_assignments
+**Example:** A 6-day rotation:
 
-shift_rotations 1 ---- N shift_rotation_assignments
+| Cycle Day | Shift | Day Off |
+|---|---|---|
+| 1 | Morning | No |
+| 2 | Morning | No |
+| 3 | Evening | No |
+| 4 | Evening | No |
+| 5 | Night | No |
+| 6 | NULL | Yes |
 
-holiday_calendars 1 ---- N holidays
+The pattern repeats from the employee's rotation start date.
 
-holiday_calendars 1 ---- N holiday_calendar_assignments
+#### `shift_rotation_assignments`
+Assigns rotations to employees.
 
-## 6. SCHEDULING RULES
+| Column | Description |
+|---|---|
+| id | Primary key |
+| rotation_id | FK to shift_rotations |
+| employee_id | Employee reference |
+| start_date | Rotation start date |
+| end_date | Rotation end date, nullable |
+| created_at | Creation date |
+| updated_at | Last update |
 
-- Employees may have different schedules.
-- Schedules support departments and individual employees.
-- Shift assignments must not conflict.
-- Support overnight shifts.
-- Support rotating shifts.
-- Support configurable break periods.
-- Consider time zones and daylight-saving changes.
-- Track effective dates for schedule assignments.
-- Validate shift exchange requests before approval.
-- Holiday calendars can be assigned to branches, departments, or employees.
-- Special working days can override normal non-working days or holidays according to company policy.
+---
 
-## 7. HOLIDAY MANAGEMENT RULES
+### 2.4 Shift Swap Table
 
-Holiday types:
+#### `shift_swap_requests`
+Stores employee shift exchange requests.
 
-- PUBLIC
-- COMPANY
-- RELIGIOUS
-- OTHER
+| Column | Description |
+|---|---|
+| id | Primary key |
+| requester_employee_id | Requesting employee |
+| target_employee_id | Target employee |
+| requester_assignment_id | Requester's shift assignment |
+| target_assignment_id | Target shift assignment |
+| reason | Request reason |
+| status | PENDING / APPROVED / REJECTED / CANCELLED |
+| approved_by | Approving user ID |
+| created_at | Creation date |
+| updated_at | Last update |
 
-Holiday calendars define which holidays apply to specific organizational groups.
+---
 
-Support:
+### 2.5 Holiday Tables
 
-- Multiple holiday calendars per tenant.
-- Regional and branch-specific holidays.
-- Multi-day holidays.
-- Special working days.
-- Employees scheduled to work during holidays.
+#### `holiday_calendars`
+Defines holiday calendars.
 
-Do not calculate leave balances in this service.
+| Column | Description |
+|---|---|
+| id | Primary key |
+| tenant_id | Tenant reference |
+| name | Calendar name |
+| description | Calendar description |
+| timezone | Calendar timezone |
+| status | ACTIVE / INACTIVE |
+| created_at | Creation date |
+| updated_at | Last update |
 
-## 8. PROJECT STRUCTURE
+#### `holidays`
+Stores holidays within a calendar.
 
+| Column | Description |
+|---|---|
+| id | Primary key |
+| calendar_id | FK to holiday_calendars |
+| name | Holiday name |
+| type | PUBLIC / COMPANY / RELIGIOUS / OTHER |
+| start_date | Holiday start date |
+| end_date | Holiday end date |
+| description | Holiday description |
+| created_at | Creation date |
+| updated_at | Last update |
+
+#### `holiday_calendar_assignments`
+Assigns calendars to branches, departments, or employees.
+
+| Column | Description |
+|---|---|
+| id | Primary key |
+| calendar_id | FK to holiday_calendars |
+| assignment_type | BRANCH / DEPARTMENT / EMPLOYEE |
+| assignment_reference_id | ID of the assigned entity |
+| created_at | Creation date |
+
+#### `holiday_work_schedules`
+Defines employees scheduled to work during holidays.
+
+| Column | Description |
+|---|---|
+| id | Primary key |
+| tenant_id | Tenant reference |
+| holiday_id | FK to holidays |
+| employee_id | Employee reference |
+| shift_id | FK to shifts, nullable |
+| work_date | Holiday work date |
+| start_time | Expected start time, nullable |
+| end_time | Expected end time, nullable |
+| status | SCHEDULED / CANCELLED |
+| created_at | Creation date |
+| updated_at | Last update |
+
+**Note:** This table is optional if holiday work is already represented by `shift_assignments`. Avoid storing the same assignment in both tables.
+
+---
+
+### 2.6 Special Working Days
+
+#### `special_working_days`
+Defines exceptional working days, such as a weekend that becomes a working day.
+
+| Column | Description |
+|---|---|
+| id | Primary key |
+| tenant_id | Tenant reference |
+| date | Special working date |
+| name | Description/name |
+| start_time | Working start time |
+| end_time | Working end time |
+| description | Additional details |
+| created_at | Creation date |
+| updated_at | Last update |
+
+---
+
+## 3. Main Relationships
+
+```text
+work_schedules
+    |
+    | 1-to-many
+    v
+work_schedule_days
+
+work_schedules
+    |
+    | 1-to-many
+    v
+work_schedule_assignments
+
+
+shifts
+    |
+    | 1-to-many
+    +------ shift_days
+    |
+    +------ shift_breaks
+    |
+    +------ shift_assignments
+
+
+shift_rotations
+    |
+    | 1-to-many
+    +------ shift_rotation_patterns
+    |              |
+    |              +---- shifts
+    |
+    +------ shift_rotation_assignments
+
+
+holiday_calendars
+    |
+    | 1-to-many
+    +------ holidays
+    |
+    +------ holiday_calendar_assignments
+
+holidays
+    |
+    +------ holiday_work_schedules
+
+
+shift_swap_requests
+    |
+    +------ shift_assignments
+```
+
+---
+
+## 4. Business Rules
+
+1. Every tenant-owned schedule, shift, rotation, and holiday calendar must belong to a tenant.
+2. `employee_id` is a logical reference to Employee Service. Do not create cross-database foreign keys.
+3. Work schedules define expected working days and hours, not actual attendance.
+4. Shifts must support overnight schedules using `crosses_midnight`.
+5. Rotation patterns define the sequence of shifts and days off.
+6. Rotation assignments must have a start date so the system can calculate the current cycle day.
+7. Prevent conflicting employee schedule and shift assignments.
+8. Preserve assignment history using `effective_from`, `effective_to`, `start_date`, and `end_date`.
+9. Holiday calendars can be assigned to branches, departments, or employees.
+10. Support multiple holidays and multi-day holidays.
+11. Special working days can override normal non-working days.
+12. Define a clear precedence between normal schedules, holidays, and special working days.
+13. Do not duplicate holiday work assignments if `shift_assignments` already handles them.
+14. Store and calculate schedules using the correct timezone.
+
+---
+
+## 5. Security
+
+- Validate JWT tokens from Identity Service.
+- Apply role-based access control.
+- Enforce tenant isolation on all operations.
+- Validate employee references through Employee Service when needed.
+- Prevent unauthorized schedule and shift modifications.
+- Keep audit records for important scheduling changes.
+
+---
+
+## 6. Project Structure
+
+```text
 scheduling-service/
+|
++-- config/
++-- controller/
++-- service/
++-- repository/
++-- entity/
++-- dto/
++-- mapper/
++-- exception/
++-- event/
++-- enums/
++-- security/
++-- util/
++-- SchedulingServiceApplication.java
+```
 
-src/main/java/com/hrms/scheduling/
+---
 
-    config/
-    controller/
-    service/
-    repository/
-    entity/
-    dto/
-        request/
-        response/
-    exception/
-    event/
-    enums/
+## 7. Database Recommendations
 
-src/main/resources/
+- Use PostgreSQL.
+- Add indexes on `tenant_id`, `employee_id`, `shift_id`, `schedule_id`, `rotation_id`, and date columns.
+- Add unique constraints to prevent duplicate rotation cycle days for the same rotation.
+- Add a unique constraint on `(shift_id, day_of_week)` in `shift_days` if each shift has only one definition per weekday.
+- Add a unique constraint on `(rotation_id, cycle_day)` in `shift_rotation_patterns`.
+- Validate that a day marked as `is_day_off = true` does not have a shift assigned.
+- Use transactions when assigning schedules, shifts, or rotations.
+- Consider soft deletion or status-based deactivation for records that have historical assignments.
 
-    application.yml
-    db/migration/
+---
 
-## 9. SECURITY
+## 8. Integration
 
-- JWT validation using Spring Security.
-- Tenant isolation.
-- RBAC permissions.
-- Validate employee references.
-- Prevent unauthorized shift assignments.
-- Validate schedule conflicts.
-- Audit schedule and holiday modifications.
+- API Gateway routes requests to Scheduling Service.
+- Identity Service provides authentication and authorization.
+- Employee Service provides employee references and validation.
+- Attendance Service consumes expected schedules, shifts, breaks, holidays, and special working days.
+- Leave Service uses working-day and holiday information to calculate leave duration.
+- Notification Service receives shift and holiday events.
+- Reporting Service consumes scheduling and holiday information.
 
-## 10. PERFORMANCE
-
-- Index tenant_id.
-- Index employee_id.
-- Index schedule_id.
-- Index shift_date.
-- Index start_date and end_date.
-- Use pagination.
-- Cache frequently accessed schedule information.
-- Publish changes through asynchronous events.
-
-## 11. DATABASE OWNERSHIP
-
-Scheduling Service owns all scheduling and holiday tables.
-
-employee_id is a logical reference to employee-service.
-
-Do not create cross-database foreign keys.
-
-Do not duplicate employee, department, or branch information.
