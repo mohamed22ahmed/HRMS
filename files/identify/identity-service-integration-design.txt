@@ -1,0 +1,281 @@
+# HRMS - IDENTITY SERVICE INTEGRATION DESIGN
+
+## 1. OVERVIEW
+
+Identity Service is responsible for centralized authentication and authorization across the HRMS platform.
+
+Integration Methods:
+
+- REST API.
+- JWT validation.
+- Asynchronous messaging.
+- Service-to-service communication.
+
+Each microservice owns its own database.
+
+## 2. INTEGRATED SERVICES
+
+1. API Gateway.
+2. Employee Service.
+3. Attendance Service.
+4. Leave Service.
+5. Payroll Service.
+6. Recruitment Service.
+7. Notification Service.
+8. Performance Service.
+9. Reporting Service.
+
+## 3. API GATEWAY
+
+Responsibilities:
+
+- Route authentication requests.
+- Validate JWTs.
+- Apply rate limiting.
+- Forward requests to internal services.
+- Handle CORS and request filtering.
+
+Client -> API Gateway -> Identity Service
+
+Other protected requests are routed to their respective services.
+
+## 4. EMPLOYEE SERVICE
+
+Database: hrms_employee
+
+Identity Service stores:
+- User ID.
+- Email.
+- Password hash.
+- Account status.
+- Tenant ID.
+
+Employee Service stores:
+- Employee ID.
+- User ID.
+- Name.
+- Contact information.
+- Department.
+- Job title.
+- Employment details.
+
+Relationship:
+
+employee.user_id = identity.users.id
+
+No cross-database foreign key.
+
+Employee Creation:
+
+1. HR creates an employee.
+2. employee-service initiates user account provisioning.
+3. identity-service creates the user.
+4. Identity publishes UserCreated.
+5. employee-service creates the employee profile.
+6. notification-service sends an invitation.
+
+Use an idempotent provisioning workflow to prevent duplicate accounts.
+
+## 5. ATTENDANCE SERVICE
+
+Database: hrms_attendance
+
+Identity Service provides:
+- User ID.
+- Tenant ID.
+- Roles.
+- Permissions.
+
+Attendance Service uses this information to authorize:
+
+- Check-in.
+- Check-out.
+- Attendance records.
+- Overtime management.
+
+## 6. LEAVE SERVICE
+
+Database: hrms_leave
+
+Identity Service provides authentication and authorization.
+
+Leave Service checks permissions such as:
+
+- LEAVE_REQUEST_CREATE.
+- LEAVE_REQUEST_READ.
+- LEAVE_APPROVE.
+
+Leave Service owns leave requests and balances.
+
+## 7. PAYROLL SERVICE
+
+Database: hrms_payroll
+
+Identity Service provides:
+- User identity.
+- Tenant identity.
+- Payroll permissions.
+
+Payroll Service manages:
+- Salaries.
+- Deductions.
+- Bonuses.
+- Payslips.
+- Payroll processing.
+
+## 8. RECRUITMENT SERVICE
+
+Database: hrms_recruitment
+
+Identity Service manages authentication and access for recruiters and HR administrators.
+
+Recruitment Service manages:
+- Job vacancies.
+- Candidates.
+- Applications.
+- Interviews.
+
+## 9. NOTIFICATION SERVICE
+
+Database: hrms_notification
+
+Consumes Identity Service events:
+
+- UserCreated.
+- PasswordResetRequested.
+- PasswordChanged.
+- UserDeactivated.
+- LoginSecurityAlert.
+
+Responsible for:
+- Email.
+- SMS.
+- In-app notifications.
+
+## 10. PERFORMANCE AND REPORTING SERVICES
+
+Performance Service:
+
+- Uses JWT for authentication.
+- Checks performance-related permissions.
+- Manages evaluations, goals, and feedback.
+
+Reporting Service:
+
+- Uses user and tenant context.
+- Retrieves authorized business data from other services.
+- Generates HR and management reports.
+
+## 11. JWT INTEGRATION
+
+Identity Service generates JWT access tokens.
+
+Other services validate tokens independently using the public keys provided by:
+
+GET /.well-known/jwks.json
+
+JWT contains:
+
+- sub: User ID.
+- tenant_id: Tenant ID.
+- roles: User roles.
+- permissions: User permissions.
+- iss: Token issuer.
+- aud: Token audience.
+- exp: Expiration.
+
+Every protected service must validate:
+
+1. Signature.
+2. Expiration.
+3. Issuer.
+4. Audience.
+5. Tenant access.
+6. Required permissions.
+
+Use Spring Security OAuth2 Resource Server.
+
+## 12. EVENT-DRIVEN INTEGRATION
+
+Recommended Message Broker:
+
+RabbitMQ or Apache Kafka.
+
+Identity Service publishes:
+
+USER_CREATED:
+Notifies employee-service and notification-service.
+
+USER_DEACTIVATED:
+Notifies relevant services to update access-related records.
+
+PASSWORD_CHANGED:
+Notifies notification-service.
+
+TENANT_CREATED:
+Notifies services that need tenant initialization.
+
+TENANT_DEACTIVATED:
+Notifies services to suspend tenant-related operations.
+
+Events must be processed idempotently.
+
+Use the Transactional Outbox Pattern.
+
+## 13. COMMUNICATION RULES
+
+Use REST for:
+- Authentication.
+- User creation.
+- Immediate validation.
+- Synchronous queries.
+
+Use messaging for:
+- Notifications.
+- User status synchronization.
+- Tenant status synchronization.
+- Security events.
+
+Avoid unnecessary synchronous service dependencies.
+
+## 14. SECURITY RULES
+
+- Never share databases between services.
+- Never trust client-provided user or tenant headers.
+- Validate JWTs in every protected service.
+- Enforce tenant isolation.
+- Use private internal service communication.
+- Apply service-level authorization.
+- Use correlation IDs for distributed tracing.
+
+## 15. INTEGRATION ARCHITECTURE
+
+CLIENT
+   |
+   v
+API GATEWAY
+   |
+   +---- IDENTITY SERVICE
+   |
+   +---- EMPLOYEE SERVICE
+   |
+   +---- ATTENDANCE SERVICE
+   |
+   +---- LEAVE SERVICE
+   |
+   +---- PAYROLL SERVICE
+   |
+   +---- RECRUITMENT SERVICE
+   |
+   +---- PERFORMANCE SERVICE
+   |
+   +---- REPORTING SERVICE
+
+IDENTITY SERVICE
+   |
+   v
+MESSAGE BROKER
+   |
+   +---- NOTIFICATION SERVICE
+   +---- EMPLOYEE SERVICE
+   +---- OTHER EVENT CONSUMERS

@@ -1,0 +1,221 @@
+# HRMS - SCHEDULING SERVICE API SPECIFICATION
+
+## 1. SERVICE INFORMATION
+
+Service Name: scheduling-service
+Database: schedule_service
+Base URL: localhost:8083/api/v1/(model as shifts) or vhost (schedule-service.test/(shifts))
+Framework: Spring Boot
+Database: PostgreSQL
+Architecture: Microservices
+Multi-Tenancy: Supported
+
+## 2. WORK SCHEDULE APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /work-schedules | Create schedule |
+| GET | /work-schedules | List schedules |
+| GET | /work-schedules/{id} | Get schedule |
+| PUT | /work-schedules/{id} | Update schedule |
+| DELETE | /work-schedules/{id} | Delete schedule |
+| POST | /work-schedules/{id}/days | Configure working days |
+| POST | /work-schedules/{id}/assignments | Assign schedule |
+| GET | /work-schedules/assignments | Get schedule assignments |
+| DELETE | /work-schedules/assignments/{id} | Remove assignment |
+
+### Create Schedule Request
+
+{
+  "name": "Standard Office Schedule",
+  "tenantId": "tenant-uuid",
+  "timezone": "Africa/Cairo",
+  "days": [
+    {
+      "dayOfWeek": "SUNDAY",
+      "workingDay": true,
+      "startTime": "09:00",
+      "endTime": "17:00"
+    },
+    {
+      "dayOfWeek": "FRIDAY",
+      "workingDay": false
+    }
+  ]
+}
+
+## 3. SHIFT MANAGEMENT APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /shifts | Create shift |
+| GET | /shifts | List shifts |
+| GET | /shifts/{id} | Get shift |
+| PUT | /shifts/{id} | Update shift |
+| DELETE | /shifts/{id} | Delete shift |
+| POST | /shifts/{id}/breaks | Add break |
+| PUT | /shifts/{id}/breaks/{breakId} | Update break |
+| DELETE | /shifts/{id}/breaks/{breakId} | Delete break |
+| POST | /shifts/{id}/assignments | Assign shift |
+| GET | /shifts/assignments | Get assignments |
+
+### Create Shift Request
+
+{
+  "name": "Morning Shift",
+  "tenantId": "tenant-uuid",
+  "timezone": "Africa/Cairo",
+  "startTime": "08:00",
+  "endTime": "16:00",
+  "crossesMidnight": false,
+  "breaks": [
+    {
+      "name": "Lunch Break",
+      "startTime": "12:00",
+      "endTime": "13:00",
+      "paid": false
+    }
+  ]
+}
+
+## 4. SHIFT ROTATION APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /shift-rotations | Create rotation |
+| GET | /shift-rotations | List rotations |
+| GET | /shift-rotations/{id} | Get rotation |
+| PUT | /shift-rotations/{id} | Update rotation |
+| POST | /shift-rotations/{id}/assignments | Assign rotation |
+| GET | /shift-rotations/assignments | Get rotation assignments |
+
+## 5. SHIFT SWAP APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /shift-swaps | Request shift exchange |
+| GET | /shift-swaps | List requests |
+| GET | /shift-swaps/{id} | Get request |
+| PATCH | /shift-swaps/{id}/approve | Approve request |
+| PATCH | /shift-swaps/{id}/reject | Reject request |
+| PATCH | /shift-swaps/{id}/cancel | Cancel request |
+
+### Shift Swap Request
+
+{
+  "requesterEmployeeId": "employee-uuid-1",
+  "targetEmployeeId": "employee-uuid-2",
+  "requesterShiftAssignmentId": "assignment-uuid-1",
+  "targetShiftAssignmentId": "assignment-uuid-2",
+  "reason": "Personal circumstances"
+}
+
+## 6. HOLIDAY CALENDAR APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /holiday-calendars | Create calendar |
+| GET | /holiday-calendars | List calendars |
+| GET | /holiday-calendars/{id} | Get calendar |
+| PUT | /holiday-calendars/{id} | Update calendar |
+| DELETE | /holiday-calendars/{id} | Delete calendar |
+| POST | /holiday-calendars/{id}/assignments | Assign calendar |
+| GET | /holiday-calendars/{id}/assignments | Get assignments |
+
+## 7. HOLIDAY MANAGEMENT APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /holidays | Create holiday |
+| GET | /holidays | List holidays |
+| GET | /holidays/{id} | Get holiday |
+| PUT | /holidays/{id} | Update holiday |
+| DELETE | /holidays/{id} | Delete holiday |
+
+### Create Holiday Request
+
+{
+  "calendarId": "calendar-uuid",
+  "name": "National Holiday",
+  "type": "PUBLIC",
+  "startDate": "2026-07-23",
+  "endDate": "2026-07-23",
+  "description": "Official public holiday"
+}
+
+Holiday Types:
+
+- PUBLIC
+- COMPANY
+- RELIGIOUS
+- OTHER
+
+## 8. SPECIAL WORKING DAYS APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /special-working-days | Create special working day |
+| GET | /special-working-days | List special working days |
+| GET | /special-working-days/{id} | Get special working day |
+| PUT | /special-working-days/{id} | Update special working day |
+| DELETE | /special-working-days/{id} | Delete special working day |
+
+Example:
+
+{
+  "tenantId": "tenant-uuid",
+  "date": "2026-07-24",
+  "name": "Special Working Day",
+  "startTime": "09:00",
+  "endTime": "14:00"
+}
+
+## 9. EMPLOYEE SCHEDULE QUERIES
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | /employees/{employeeId}/schedule | Get employee schedule |
+| GET | /employees/{employeeId}/shifts | Get employee shifts |
+| GET | /employees/{employeeId}/holidays | Get employee holidays |
+| GET | /employees/{employeeId}/calendar | Get employee calendar |
+| GET | /employees/{employeeId}/working-days | Get working days |
+
+## 10. ATTENDANCE INTEGRATION APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | /internal/employees/{employeeId}/expected-schedule | Get expected schedule |
+| GET | /internal/employees/{employeeId}/expected-shift | Get expected shift |
+| GET | /internal/employees/{employeeId}/holiday-status | Check holiday |
+| GET | /internal/employees/{employeeId}/working-status | Check expected working status |
+
+## 11. SECURITY
+
+- All endpoints require JWT authentication except explicitly public endpoints.
+- Enforce tenant isolation.
+- Validate employee references through employee-service when needed.
+- Apply permissions for schedule and shift management.
+- Restrict shift approvals to authorized users.
+- Validate overlapping schedules and assignments.
+- Record schedule and holiday changes.
+
+Suggested Permissions:
+
+- SCHEDULE_READ
+- SCHEDULE_CREATE
+- SCHEDULE_UPDATE
+- SCHEDULE_DELETE
+- SHIFT_MANAGE
+- SHIFT_ASSIGN
+- SHIFT_SWAP_APPROVE
+- HOLIDAY_MANAGE
+- HOLIDAY_ASSIGN
+
+## 12. RESPONSE FORMAT
+
+{
+  "success": true,
+  "message": "Operation successful",
+  "data": {}
+}
+

@@ -1,0 +1,217 @@
+# HRMS - IDENTITY SERVICE SYSTEM DESIGN
+
+## 1. SERVICE OVERVIEW
+
+Service Name: identity-service
+Database: identity_service
+Framework: Spring Boot
+Database Engine: PostgreSQL
+Architecture: Microservices
+Authentication: JWT
+Authorization: RBAC
+Communication: REST + Message Broker + gRPC
+
+## 2. RESPONSIBILITIES
+
+- User authentication and authorization.
+- User and tenant management.
+- Login and logout.
+- JWT and refresh-token management.
+- Password hashing and reset.
+- Email verification.
+- Roles and permissions.
+- Account activation and deactivation.
+- Security audit logging.
+
+Employee profile information belongs to employee-service.
+
+## 3. DATABASE TABLES
+
+### Tenant Management
+- tenants
+
+### User Management
+- users
+- user_sessions
+- refresh_tokens
+- password_reset_tokens
+- email_verification_tokens
+- login_attempts
+
+### Authorization
+- roles
+- permissions
+- user_roles
+- role_permissions
+
+### Optional
+- user_tenants
+- audit_events
+
+## 4. MAIN TABLE RELATIONSHIPS
+
+tenants 1 ---- N users
+
+users 1 ---- N user_sessions
+
+users 1 ---- N refresh_tokens
+
+users N ---- N roles
+
+roles N ---- N permissions
+
+users 1 ---- N password_reset_tokens
+
+users 1 ---- N email_verification_tokens
+
+Use UUID as the primary key.
+
+Important Rules:
+
+- users stores authentication information only.
+- tenant_id can be NULL for platform administrators.
+- Tenant users must belong to an authorized tenant.
+- Use user_tenants only if multi-tenant accounts are required.
+- employee-service references users.id using user_id.
+- No cross-database foreign keys.
+
+## 5. USER TYPES
+
+PLATFORM_ADMIN:
+- Manages the HRMS platform and tenants.
+- May have no tenant_id.
+
+TENANT_ADMIN:
+- Manages users and roles within their tenant.
+
+EMPLOYEE:
+- Has an identity account linked to an employee profile.
+
+OTHER USERS:
+- May have HR, payroll, recruitment, or other business roles without an employee profile.
+
+## 6. AUTHENTICATION FLOW
+
+LOGIN:
+
+1. Client sends email and password.
+2. Identity Service validates credentials.
+3. Checks account and tenant status.
+4. Loads roles and permissions.
+5. Creates a user session.
+6. Generates access and refresh tokens.
+7. Stores refresh-token hash.
+8. Returns tokens to the client.
+
+REFRESH:
+
+1. Client sends refresh token.
+2. Validate token and session.
+3. Rotate refresh token.
+4. Generate a new access token.
+
+LOGOUT:
+
+1. Validate session.
+2. Revoke refresh token.
+3. Revoke session.
+
+## 7. AUTHORIZATION
+
+Use Role-Based Access Control.
+
+Example:
+
+HR_MANAGER:
+- EMPLOYEE_READ
+- EMPLOYEE_CREATE
+- EMPLOYEE_UPDATE
+- LEAVE_APPROVE
+
+PAYROLL_MANAGER:
+- PAYROLL_READ
+- PAYROLL_CREATE
+- PAYROLL_UPDATE
+
+EMPLOYEE:
+- PROFILE_READ
+- LEAVE_REQUEST_CREATE
+- LEAVE_REQUEST_READ
+
+Every protected service must enforce authorization and tenant isolation independently.
+
+## 8. SECURITY
+
+- Argon2id or BCrypt for passwords.
+- RS256 or ES256 for JWT signing.
+- Short-lived access tokens.
+- Secure refresh-token rotation.
+- Login rate limiting.
+- Account lockout.
+- Email verification.
+- Password reset expiration.
+- Audit logging.
+- JWT validation using JWKS.
+
+## 9. PROJECT STRUCTURE
+
+identity-service/
+
+src/main/java/com/hrms/identity/
+
+    config/
+    controller/
+    service/
+    repository/
+    entity/
+    dto/
+        request/
+        response/
+    security/
+    exception/
+    event/
+    enums/
+
+src/main/resources/
+
+    application.yml
+    db/migration/
+
+## 10. INTEGRATION
+
+Identity Service integrates with:
+
+- API Gateway: authentication and request routing.
+- Employee Service: user account and employee profile linking.
+- Attendance Service: user and tenant identity.
+- Leave Service: authentication and leave permissions.
+- Payroll Service: payroll authorization.
+- Recruitment Service: recruiter access management.
+- Notification Service: verification and security notifications.
+- Reporting Service: user and tenant context.
+
+## 11. COMMUNICATION
+
+Synchronous REST:
+- Login and token refresh.
+- User creation.
+- User and tenant queries.
+
+Asynchronous Events:
+- UserCreated.
+- UserDeactivated.
+- PasswordChanged.
+- TenantCreated.
+- TenantDeactivated.
+
+Use RabbitMQ or Kafka.
+
+Use the Transactional Outbox Pattern for reliable event publishing.
+
+## 12. DATABASE OWNERSHIP
+
+Identity Service exclusively owns its database.
+
+Other services must not directly access identity tables.
+
+Each microservice has its own database.

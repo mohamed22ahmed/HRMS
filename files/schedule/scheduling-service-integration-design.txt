@@ -1,0 +1,244 @@
+# HRMS - SCHEDULING SERVICE INTEGRATION DESIGN
+
+## 1. OVERVIEW
+
+Scheduling Service manages expected working schedules, shifts, and holidays.
+
+It integrates with other HRMS services through REST APIs and asynchronous events.
+
+Database: schedule_service
+
+## 2. INTEGRATED SERVICES
+
+- API Gateway.
+- Identity Service.
+- Employee Service.
+- Attendance Service.
+- Leave Service.
+- Notification Service.
+- Reporting Service.
+
+## 3. API GATEWAY INTEGRATION
+
+All external scheduling requests pass through the API Gateway.
+
+Example:
+
+GET /api/v1/scheduling/work-schedules
+
+Gateway responsibilities:
+
+- JWT validation.
+- Request routing.
+- Rate limiting.
+- Request filtering.
+
+Scheduling Service independently validates JWTs and authorization.
+
+## 4. IDENTITY SERVICE INTEGRATION
+
+Identity Service provides:
+
+- User authentication.
+- User ID.
+- Tenant ID.
+- Roles.
+- Permissions.
+
+Scheduling Service uses these details to authorize schedule and holiday operations.
+
+Example permissions:
+
+- SCHEDULE_MANAGE
+- SHIFT_ASSIGN
+- SHIFT_SWAP_APPROVE
+- HOLIDAY_MANAGE
+
+## 5. EMPLOYEE SERVICE INTEGRATION
+
+Employee Service owns employee profiles.
+
+Scheduling Service stores employee_id as a logical reference.
+
+Integration is used to:
+
+- Validate employee existence.
+- Retrieve employee information when needed.
+- Identify department and branch assignments.
+- Assign work schedules.
+- Assign shifts.
+- Assign holiday calendars.
+
+Do not create cross-database foreign keys or duplicate employee information.
+
+## 6. ATTENDANCE SERVICE INTEGRATION
+
+Attendance Service owns actual attendance records.
+
+Scheduling Service provides expected working information.
+
+Attendance Service consumes:
+
+- Employee work schedules.
+- Assigned shifts.
+- Shift start and end times.
+- Break periods.
+- Holidays.
+- Special working days.
+
+Example:
+
+GET /api/v1/scheduling/internal/employees/{employeeId}/expected-schedule
+
+Attendance Service uses this information to compare expected working hours with actual clock-in and clock-out records.
+
+Scheduling Service must not store actual attendance records.
+
+## 7. LEAVE SERVICE INTEGRATION
+
+Leave Service owns:
+
+- Leave requests.
+- Leave balances.
+- Leave approvals.
+- Leave policies.
+
+Scheduling Service provides:
+
+- Working days.
+- Non-working days.
+- Holidays.
+- Expected shift information.
+
+Leave Service can use this information when calculating leave duration.
+
+Scheduling Service must not calculate or store leave balances.
+
+## 8. NOTIFICATION SERVICE INTEGRATION
+
+Notification Service handles notifications related to:
+
+- Shift assignments.
+- Schedule changes.
+- Shift swap requests.
+- Shift swap approvals and rejections.
+- Upcoming holidays.
+- Special working days.
+
+Scheduling Service publishes the corresponding events.
+
+## 9. REPORTING SERVICE INTEGRATION
+
+Reporting Service uses scheduling information for:
+
+- Employee schedule reports.
+- Shift distribution reports.
+- Holiday calendars.
+- Scheduled working hours.
+- Holiday work reports.
+
+Reporting Service retrieves information through APIs or consumes relevant events.
+
+## 10. EVENT-DRIVEN COMMUNICATION
+
+Recommended Message Broker:
+
+RabbitMQ or Kafka.
+
+Scheduling Service publishes:
+
+WORK_SCHEDULE_CREATED
+
+WORK_SCHEDULE_UPDATED
+
+WORK_SCHEDULE_ASSIGNED
+
+SHIFT_ASSIGNED
+
+SHIFT_UPDATED
+
+SHIFT_SWAP_REQUESTED
+
+SHIFT_SWAP_APPROVED
+
+SHIFT_SWAP_REJECTED
+
+HOLIDAY_CREATED
+
+HOLIDAY_UPDATED
+
+HOLIDAY_CALENDAR_ASSIGNED
+
+SPECIAL_WORKING_DAY_CREATED
+
+Consumers may include:
+
+- attendance-service
+- leave-service
+- notification-service
+- reporting-service
+
+Events should include:
+
+- eventId
+- eventType
+- tenantId
+- employeeId when applicable
+- entityId
+- occurredAt
+
+Use the Transactional Outbox Pattern and idempotent consumers.
+
+## 11. COMMUNICATION RULES
+
+REST:
+
+- Employee validation.
+- Schedule retrieval.
+- Shift retrieval.
+- Holiday queries.
+
+Asynchronous Messaging:
+
+- Schedule changes.
+- Shift assignments.
+- Holiday updates.
+- Notifications.
+- Reporting synchronization.
+
+Avoid unnecessary synchronous dependencies.
+
+## 12. SECURITY RULES
+
+- Validate JWTs independently.
+- Enforce tenant isolation.
+- Validate employee references.
+- Restrict schedule modifications to authorized users.
+- Protect internal endpoints.
+- Do not trust client-provided tenant or employee context without validation.
+- Use correlation IDs for tracing.
+
+## 13. INTEGRATION ARCHITECTURE
+
+              API GATEWAY
+                   |
+                   v
+           SCHEDULING SERVICE
+                   |
+       +-----------+-----------+
+       |           |           |
+       v           v           v
+   EMPLOYEE    IDENTITY    DATABASE
+   SERVICE     SERVICE     hrms_scheduling
+       |
+       |
+   MESSAGE BROKER
+       |
+       +---- ATTENDANCE SERVICE
+       |
+       +---- LEAVE SERVICE
+       |
+       +---- NOTIFICATION SERVICE
+       |
+       +---- REPORTING SERVICE
+

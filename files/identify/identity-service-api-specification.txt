@@ -1,0 +1,158 @@
+# HRMS - IDENTITY SERVICE API SPECIFICATION
+
+## 1. SERVICE INFORMATION
+
+Service Name: identity-service
+Database: identity_service
+Base URL: localhost:8083/api/v1/(model as tenants) or vhost (identity-service.test/(tenants))
+Framework: Spring Boot
+Database: PostgreSQL
+Authentication: JWT + Refresh Token
+Authorization: RBAC
+Multi-Tenancy: Supported
+
+## 2. AUTHENTICATION APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /auth/login | Authenticate user |
+| POST | /auth/logout | Logout current session |
+| POST | /auth/logout-all | Revoke all sessions |
+| POST | /auth/refresh | Refresh access token |
+| GET | /auth/me | Get current user |
+| POST | /auth/forgot-password | Request password reset |
+| POST | /auth/reset-password | Reset password |
+| POST | /auth/change-password | Change password |
+| POST | /auth/verify-email | Verify email |
+| POST | /auth/resend-verification | Resend verification email |
+
+### Login Request
+
+{
+  "email": "admin@company.com",
+  "password": "StrongPassword123"
+}
+
+### Login Response
+
+{
+  "accessToken": "jwt-token",
+  "refreshToken": "refresh-token",
+  "tokenType": "Bearer",
+  "expiresIn": 900,
+  "user": {
+    "id": "user-uuid",
+    "email": "admin@company.com",
+    "tenantId": "tenant-uuid",
+    "roles": ["TENANT_ADMIN"],
+    "permissions": ["USER_READ", "EMPLOYEE_READ"]
+  }
+}
+
+## 3. USER MANAGEMENT APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /users | Create user |
+| GET | /users | List users |
+| GET | /users/{userId} | Get user |
+| PUT | /users/{userId} | Update user |
+| PATCH | /users/{userId}/activate | Activate user |
+| PATCH | /users/{userId}/deactivate | Deactivate user |
+| DELETE | /users/{userId} | Soft-delete user |
+| POST | /users/{userId}/roles/{roleId} | Assign role |
+| DELETE | /users/{userId}/roles/{roleId} | Remove role |
+
+## 4. TENANT MANAGEMENT APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /tenants | Create tenant |
+| GET | /tenants | List tenants |
+| GET | /tenants/{tenantId} | Get tenant |
+| PUT | /tenants/{tenantId} | Update tenant |
+| PATCH | /tenants/{tenantId}/activate | Activate tenant |
+| PATCH | /tenants/{tenantId}/deactivate | Deactivate tenant |
+
+## 5. ROLE MANAGEMENT APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /roles | Create role |
+| GET | /roles | List roles |
+| PUT | /roles/{roleId} | Update role |
+| DELETE | /roles/{roleId} | Delete role |
+| POST | /roles/{roleId}/permissions/{permissionId} | Assign permission |
+| DELETE | /roles/{roleId}/permissions/{permissionId} | Remove permission |
+
+## 6. PERMISSION MANAGEMENT APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /permissions | Create permission |
+| GET | /permissions | List permissions |
+| GET | /permissions/{permissionId} | Get permission |
+
+## 7. SESSION MANAGEMENT APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | /sessions | Get active sessions |
+| DELETE | /sessions/{sessionId} | Revoke session |
+| GET | /security/login-history | Get login history |
+
+## 8. JWT CONFIGURATION
+
+JWT Claims:
+
+{
+  "sub": "user-uuid",
+  "tenant_id": "tenant-uuid",
+  "roles": ["HR_MANAGER"],
+  "permissions": ["EMPLOYEE_READ"],
+  "iss": "identity-service",
+  "aud": "hrms-services",
+  "exp": 1798568100
+}
+
+Configuration:
+
+- Signing algorithm: RS256 or ES256.
+- Access token expiration: 15 minutes.
+- Refresh token expiration: 7 days (configurable).
+- Refresh tokens must be rotated.
+- Use JWKS for public-key distribution.
+
+JWKS Endpoint:
+
+GET /.well-known/jwks.json
+
+## 9. SECURITY REQUIREMENTS
+
+- Hash passwords using Argon2id or BCrypt.
+- Store refresh-token hashes.
+- Validate JWT signature, issuer, audience, and expiration.
+- Implement login rate limiting and account lockout.
+- Enforce tenant isolation.
+- Apply RBAC to protected endpoints.
+- Revoke sessions when accounts are deactivated.
+- Record security audit events.
+
+## 10. API RESPONSE FORMAT
+
+Success:
+
+{
+  "success": true,
+  "message": "Operation successful",
+  "data": {}
+}
+
+Error:
+
+{
+  "success": false,
+  "message": "Access denied",
+  "errorCode": "AUTHORIZATION_FAILED"
+}
+

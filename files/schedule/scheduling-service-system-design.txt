@@ -1,0 +1,273 @@
+# HRMS - SCHEDULING SERVICE SYSTEM DESIGN
+
+## 1. SERVICE OVERVIEW
+
+Service Name: scheduling-service
+Database: schedule_service
+Framework: Spring Boot
+Database: PostgreSQL
+Architecture: Microservices
+Communication: REST + Message Broker
+Multi-Tenancy: Supported
+
+## 2. RESPONSIBILITIES
+
+- Manage company working schedules.
+- Define working and non-working days.
+- Manage shifts and breaks.
+- Assign shifts and schedules to employees.
+- Manage rotating shifts.
+- Manage shift exchange requests.
+- Manage public and company holidays.
+- Manage holiday calendars.
+- Manage special working days.
+- Provide expected schedule information to attendance-service.
+
+The service does not manage actual attendance or leave balances.
+
+## 3. DATABASE TABLES
+
+### Work Schedules
+- work_schedules
+- work_schedule_days
+- work_schedule_assignments
+
+### Shifts
+- shifts
+- shift_days
+- shift_breaks
+- shift_assignments
+- shift_rotations
+- shift_rotation_assignments
+- shift_swap_requests
+
+### Holiday Management
+- holiday_calendars
+- holidays
+- holiday_calendar_assignments
+- special_working_days
+
+### Optional
+- holiday_work_schedules
+
+## 4. MAIN TABLE STRUCTURE
+
+### work_schedules
+- id
+- tenant_id
+- name
+- description
+- timezone
+- status
+- created_at
+- updated_at
+
+### work_schedule_days
+- id
+- schedule_id
+- day_of_week
+- is_working_day
+- start_time
+- end_time
+
+### work_schedule_assignments
+- id
+- schedule_id
+- employee_id
+- effective_from
+- effective_to
+
+### shifts
+- id
+- tenant_id
+- name
+- start_time
+- end_time
+- timezone
+- crosses_midnight
+- status
+
+### shift_breaks
+- id
+- shift_id
+- name
+- start_time
+- end_time
+- is_paid
+
+### shift_assignments
+- id
+- shift_id
+- employee_id
+- shift_date
+- effective_from
+- effective_to
+
+### shift_rotations
+- id
+- tenant_id
+- name
+- rotation_type
+- cycle_length
+- status
+
+### shift_rotation_assignments
+- id
+- rotation_id
+- employee_id
+- start_date
+- end_date
+
+### shift_swap_requests
+- id
+- requester_employee_id
+- target_employee_id
+- requester_assignment_id
+- target_assignment_id
+- reason
+- status
+- approved_by
+- created_at
+
+### holiday_calendars
+- id
+- tenant_id
+- name
+- description
+- timezone
+- status
+
+### holidays
+- id
+- calendar_id
+- name
+- type
+- start_date
+- end_date
+- description
+
+### holiday_calendar_assignments
+- id
+- calendar_id
+- assignment_type
+- assignment_reference_id
+
+Assignment Types:
+
+- BRANCH
+- DEPARTMENT
+- EMPLOYEE
+
+### special_working_days
+- id
+- tenant_id
+- date
+- name
+- start_time
+- end_time
+- description
+
+## 5. RELATIONSHIPS
+
+work_schedules 1 ---- N work_schedule_days
+
+work_schedules 1 ---- N work_schedule_assignments
+
+shifts 1 ---- N shift_breaks
+
+shifts 1 ---- N shift_assignments
+
+shift_rotations 1 ---- N shift_rotation_assignments
+
+holiday_calendars 1 ---- N holidays
+
+holiday_calendars 1 ---- N holiday_calendar_assignments
+
+## 6. SCHEDULING RULES
+
+- Employees may have different schedules.
+- Schedules support departments and individual employees.
+- Shift assignments must not conflict.
+- Support overnight shifts.
+- Support rotating shifts.
+- Support configurable break periods.
+- Consider time zones and daylight-saving changes.
+- Track effective dates for schedule assignments.
+- Validate shift exchange requests before approval.
+- Holiday calendars can be assigned to branches, departments, or employees.
+- Special working days can override normal non-working days or holidays according to company policy.
+
+## 7. HOLIDAY MANAGEMENT RULES
+
+Holiday types:
+
+- PUBLIC
+- COMPANY
+- RELIGIOUS
+- OTHER
+
+Holiday calendars define which holidays apply to specific organizational groups.
+
+Support:
+
+- Multiple holiday calendars per tenant.
+- Regional and branch-specific holidays.
+- Multi-day holidays.
+- Special working days.
+- Employees scheduled to work during holidays.
+
+Do not calculate leave balances in this service.
+
+## 8. PROJECT STRUCTURE
+
+scheduling-service/
+
+src/main/java/com/hrms/scheduling/
+
+    config/
+    controller/
+    service/
+    repository/
+    entity/
+    dto/
+        request/
+        response/
+    exception/
+    event/
+    enums/
+
+src/main/resources/
+
+    application.yml
+    db/migration/
+
+## 9. SECURITY
+
+- JWT validation using Spring Security.
+- Tenant isolation.
+- RBAC permissions.
+- Validate employee references.
+- Prevent unauthorized shift assignments.
+- Validate schedule conflicts.
+- Audit schedule and holiday modifications.
+
+## 10. PERFORMANCE
+
+- Index tenant_id.
+- Index employee_id.
+- Index schedule_id.
+- Index shift_date.
+- Index start_date and end_date.
+- Use pagination.
+- Cache frequently accessed schedule information.
+- Publish changes through asynchronous events.
+
+## 11. DATABASE OWNERSHIP
+
+Scheduling Service owns all scheduling and holiday tables.
+
+employee_id is a logical reference to employee-service.
+
+Do not create cross-database foreign keys.
+
+Do not duplicate employee, department, or branch information.

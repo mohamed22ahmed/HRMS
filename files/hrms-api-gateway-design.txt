@@ -1,0 +1,421 @@
+# HRMS - API GATEWAY ARCHITECTURE AND DESIGN
+
+## 1. OVERVIEW
+
+Component Name: api-gateway
+
+Architecture: Microservices Architecture
+
+Communication: HTTP/REST
+
+Main Responsibility:
+
+The API Gateway acts as the single entry point for all external client requests.
+
+Clients communicate with the API Gateway instead of communicating directly with internal microservices.
+
+The API Gateway routes incoming requests to the appropriate service.
+
+---
+
+## 2. RESPONSIBILITIES
+
+The API Gateway handles:
+
+1. Request routing.
+2. JWT authentication at the gateway.
+3. Basic authorization checks.
+4. Request filtering.
+5. Rate limiting.
+6. CORS configuration.
+7. Request and response transformation when required.
+8. Centralized logging.
+9. Correlation ID generation.
+10. Request tracing.
+11. API version management.
+12. Load balancing.
+13. Service discovery integration.
+14. Basic protection against malicious requests.
+
+Important:
+
+The API Gateway is not the only security layer.
+
+Every protected microservice must independently validate JWTs and enforce its own authorization rules.
+
+---
+
+## 3. ARCHITECTURE
+
+External Clients:
+
+- Web Application.
+- Mobile Application.
+- HRMS Admin Dashboard.
+
+All clients communicate with:
+
+API Gateway
+
+The API Gateway communicates with:
+
+- identity-service
+- employee-service
+- attendance-service
+- leave-service
+- payroll-service
+- recruitment-service
+- notification-service
+- performance-service
+- reporting-service
+
+---
+
+## 4. REQUEST FLOW
+
+Example: Employee retrieves their profile.
+
+STEP 1:
+Client sends:
+
+GET /api/v1/employees/me
+
+STEP 2:
+API Gateway receives the request.
+
+STEP 3:
+API Gateway validates the JWT:
+
+- Signature.
+- Expiration.
+- Issuer.
+- Audience.
+
+STEP 4:
+Gateway extracts:
+
+- User ID.
+- Tenant ID.
+- Roles.
+- Permissions.
+
+STEP 5:
+Gateway forwards the request to employee-service.
+
+STEP 6:
+employee-service validates the JWT independently.
+
+STEP 7:
+employee-service checks whether the user is allowed to access the requested employee resource.
+
+STEP 8:
+employee-service returns the response.
+
+STEP 9:
+API Gateway forwards the response to the client.
+
+---
+
+## 5. ROUTING CONFIGURATION
+
+Recommended route configuration:
+
+IDENTITY SERVICE
+
+/api/v1/identity/**
+
+Target:
+identity-service
+
+EMPLOYEE SERVICE
+
+/api/v1/employees/**
+
+Target:
+employee-service
+
+ATTENDANCE SERVICE
+
+/api/v1/attendance/**
+
+Target:
+attendance-service
+
+LEAVE SERVICE
+
+/api/v1/leaves/**
+
+Target:
+leave-service
+
+PAYROLL SERVICE
+
+/api/v1/payroll/**
+
+Target:
+payroll-service
+
+RECRUITMENT SERVICE
+
+/api/v1/recruitment/**
+
+Target:
+recruitment-service
+
+NOTIFICATION SERVICE
+
+/api/v1/notifications/**
+
+Target:
+notification-service
+
+PERFORMANCE SERVICE
+
+/api/v1/performance/**
+
+Target:
+performance-service
+
+REPORTING SERVICE
+
+/api/v1/reports/**
+
+Target:
+reporting-service
+
+---
+
+## 6. PUBLIC AND PROTECTED ENDPOINTS
+
+Public endpoints:
+
+POST /api/v1/identity/auth/login
+
+POST /api/v1/identity/auth/refresh
+
+POST /api/v1/identity/auth/forgot-password
+
+POST /api/v1/identity/auth/reset-password
+
+POST /api/v1/identity/auth/verify-email
+
+GET /.well-known/jwks.json
+
+All other endpoints should require authentication unless explicitly configured otherwise.
+
+Protected endpoints require:
+
+Authorization: Bearer {accessToken}
+
+---
+
+## 7. JWT VALIDATION
+
+The Gateway must validate:
+
+- JWT signature.
+- Token expiration.
+- Token issuer.
+- Token audience.
+- Required token claims.
+
+The Gateway should use the public key published by identity-service through JWKS.
+
+The Gateway should cache public keys and refresh them when key rotation occurs.
+
+The Gateway must not call identity-service for every request just to validate the JWT.
+
+JWT validation should happen locally.
+
+---
+
+## 8. TENANT ISOLATION
+
+The Gateway extracts tenant_id from the verified JWT.
+
+Example:
+
+tenant_id = "tenant-uuid"
+
+The tenant context is propagated to internal services.
+
+Recommended internal headers:
+
+X-User-Id: user-uuid
+
+X-Tenant-Id: tenant-uuid
+
+X-Correlation-Id: correlation-uuid
+
+Important Security Rule:
+
+Internal headers must not be trusted when received directly from external clients.
+
+The Gateway must remove externally supplied identity headers and recreate them using verified token claims.
+
+Internal services should validate the JWT themselves and derive identity and tenant context from the token.
+
+Headers can be used as supplemental routing/context information, not as proof of identity.
+
+---
+
+## 9. RATE LIMITING
+
+Recommended rate limits:
+
+Login:
+5 failed attempts per account within a configurable time window.
+
+Password reset:
+3 requests per account within a configurable time window.
+
+General authenticated APIs:
+100 requests per minute per user, configurable.
+
+These are initial policy values and should be adjusted based on expected usage.
+
+Use Redis for distributed rate limiting.
+
+Do not rely exclusively on IP-based rate limiting.
+
+---
+
+## 10. CORS CONFIGURATION
+
+Allow only approved frontend origins.
+
+Example:
+
+Allowed Origins:
+- https://hrms.company.com
+
+Allowed Methods:
+- GET
+- POST
+- PUT
+- PATCH
+- DELETE
+- OPTIONS
+
+Allowed Headers:
+- Authorization
+- Content-Type
+- X-Correlation-Id
+
+Do not use unrestricted wildcard origins in production when credentials are enabled.
+
+---
+
+## 11. ERROR HANDLING
+
+Gateway errors:
+
+400 - Bad Request
+
+401 - Unauthorized
+
+403 - Forbidden
+
+404 - Route Not Found
+
+408 - Request Timeout
+
+429 - Too Many Requests
+
+502 - Bad Gateway
+
+503 - Service Unavailable
+
+504 - Gateway Timeout
+
+Use a consistent error response:
+
+{
+  "success": false,
+  "message": "Service temporarily unavailable",
+  "errorCode": "SERVICE_UNAVAILABLE",
+  "correlationId": "correlation-uuid"
+}
+
+Do not expose internal stack traces.
+
+---
+
+## 12. RECOMMENDED TECHNOLOGY STACK
+
+Backend:
+Spring Boot
+
+Gateway:
+Spring Cloud Gateway
+
+Security:
+Spring Security OAuth2 Resource Server
+
+Token Validation:
+JWT / JWKS
+
+Rate Limiting:
+Redis
+
+Service Discovery:
+Eureka or Kubernetes service discovery
+
+Monitoring:
+Prometheus + Grafana
+
+Distributed Tracing:
+OpenTelemetry
+
+Logging:
+ELK Stack or Loki
+
+---
+
+## 13. HIGH-LEVEL ARCHITECTURE
+
+CLIENT APPLICATIONS
+       |
+       v
+   API GATEWAY
+       |
+       |---- JWT Validation
+       |---- CORS
+       |---- Rate Limiting
+       |---- Request Routing
+       |---- Correlation ID
+       |
+       +---- identity-service
+       |
+       +---- employee-service
+       |
+       +---- attendance-service
+       |
+       +---- leave-service
+       |
+       +---- payroll-service
+       |
+       +---- recruitment-service
+       |
+       +---- notification-service
+       |
+       +---- performance-service
+       |
+       +---- reporting-service
+
+---
+
+## 14. IMPORTANT DESIGN RULES
+
+- Do not expose internal service ports publicly.
+- Use private networks for service-to-service communication.
+- Use HTTPS externally.
+- Use TLS or mTLS internally where appropriate.
+- Never trust client-provided identity headers.
+- Validate JWTs inside protected services.
+- Use centralized logging and tracing.
+- Implement service timeouts.
+- Configure circuit breakers where appropriate.
+- Do not route database requests through the Gateway.
+- Do not make the Gateway responsible for business logic.
+
