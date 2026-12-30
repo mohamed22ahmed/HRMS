@@ -4,9 +4,6 @@ server:
 spring:
   application:
     name: employee
-  config:
-    import:
-      - "optional:file:./.env.dev[.properties]"
   datasource:
     url: jdbc:postgresql://localhost:${POSTGRES_PORT}/${EMPLOYEE_DB}
     username: ${POSTGRES_USER}
