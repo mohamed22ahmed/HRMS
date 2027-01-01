@@ -1,0 +1,17 @@
+package com.hrms.scheduling.enums;
+
+// The twelve messages from the integration design.
+public enum EventType {
+    WORK_SCHEDULE_CREATED,
+    WORK_SCHEDULE_UPDATED,
+    WORK_SCHEDULE_ASSIGNED,
+    SHIFT_ASSIGNED,
+    SHIFT_UPDATED,
+    SHIFT_SWAP_REQUESTED,
+    SHIFT_SWAP_APPROVED,
+    SHIFT_SWAP_REJECTED,
+    HOLIDAY_CREATED,
+    HOLIDAY_UPDATED,
+    HOLIDAY_CALENDAR_ASSIGNED,
+    SPECIAL_WORKING_DAY_CREATED
+}

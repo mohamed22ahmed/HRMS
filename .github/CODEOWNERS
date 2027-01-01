@@ -1,0 +1,3 @@
+# Only for the scheduling service. GitHub asks for this review by itself.
+/services/scheduling/ @sh3rif
+/.github/workflows/schedule.yaml @sh3rif

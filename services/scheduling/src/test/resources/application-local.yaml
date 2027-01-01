@@ -1,0 +1,22 @@
+# Only for your own computer and for the tests. Files in the test folder never get to a server.
+# .env.prod is for the whole project, and .env is only for this service. If both have a value, .env wins.
+spring:
+  config:
+    import:
+      # started from this folder
+      - optional:file:../../.env.prod[.properties]
+      - optional:file:.env[.properties]
+      # started from the main folder
+      - optional:file:.env.prod[.properties]
+      - optional:file:services/scheduling/.env[.properties]
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:${SCHEDULING_POSTGRES_PORT:5436}/${SCHEDULING_DB}}
+    username: ${SPRING_DATASOURCE_USERNAME:${POSTGRES_USER}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${POSTGRES_PASSWORD}}
+
+server:
+  port: ${SCHEDULING_SERVICE_PORT:8084}
+
+security:
+  jwt:
+    secret: only-for-tests-and-your-own-computer # StubToken signs with the same one

@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: scheduling
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5436/schedule_service}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate # only Flyway changes the tables
+    properties:
+      hibernate:
+        default_batch_fetch_size: 100 # a list of schedules reads all their days with one query, not one by one
+  flyway:
+    out-of-order: true # the two groups change the tables at the same time, see README.md
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          authorities-claim-name: permissions
+          authority-prefix: ""
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:} # the same one as in the identity service
+
+employee-service:
+  url: ${EMPLOYEE_SERVICE_URL:http://localhost:8081}
+
+logging:
+  pattern:
+    correlation: "%replace(%X{correlationId}){'(.+)', '[$1] '}" # the id of the request, see CorrelationIdFilter

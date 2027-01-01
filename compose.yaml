@@ -61,6 +61,48 @@ services:
     networks:
       - hrms-network
 
+  scheduling-postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${SCHEDULING_DB:?Set SCHEDULING_DB in the environment file}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in the environment file}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the environment file}
+    ports:
+      - "127.0.0.1:${SCHEDULING_POSTGRES_PORT:-5436}:5432"
+    volumes:
+      - scheduling_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - hrms-network
+
+  scheduling-service:
+    build:
+      context: ./services/scheduling
+      dockerfile: Dockerfile
+    image: hrms/scheduling-service:${IMAGE_TAG:-dev}
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://scheduling-postgres:5432/${SCHEDULING_DB:?Set SCHEDULING_DB in the environment file}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      EMPLOYEE_SERVICE_URL: http://employee-service:8080
+      JWT_SECRET: ${JWT_SECRET:-}
+    ports:
+      - "127.0.0.1:${SCHEDULING_SERVICE_PORT:-8084}:8080"
+    depends_on:
+      scheduling-postgres:
+        condition: service_healthy
+    networks:
+      - hrms-network
+
   angular:
     build:
       context: ./frontend/hrms-angular
@@ -77,6 +119,8 @@ services:
 
 volumes:
   postgres_data:
+
+  scheduling_postgres_data:
 
 networks:
   hrms-network:
