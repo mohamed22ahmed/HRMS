@@ -17,5 +17,5 @@ CREATE TABLE branches (
 );
 
 CREATE INDEX idx_branches_status ON branches(status);
-CREATE INDEX idx_branches_manager_id ON branches(employee_id);
+CREATE INDEX idx_branches_manager_id ON branches(manager_id);
 CREATE INDEX idx_educations_address_id ON branches(address_id);

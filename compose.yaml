@@ -4,7 +4,7 @@ services:
     image: postgres:17
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${EMPLOYEE_DB:?Set EMPLOYEE_DB in the environment file}
+      EMPLOYEE_DB: ${EMPLOYEE_DB:?Set EMPLOYEE_DB in the environment file}
       IDENTITY_DB: ${IDENTITY_DB:?Set IDENTITY_DB in the environment file}
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in the environment file}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the environment file}
